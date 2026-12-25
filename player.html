@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Player</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0b12;
+  --surface: #12121b;
+  --surface-2: #191923;
+  --border: #292936;
+  --text: #f0eff5;
+  --text-dim: #898897;
+  --accent: #f26b7a;
+  --radius: 18px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-image:
+    radial-gradient(ellipse at 12% 0%, rgba(128, 31, 51, 0.18), transparent 42%),
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: auto, 52px 52px, 52px 52px;
+}
+.container { max-width: 1120px; margin: 0 auto; padding: 1.5rem; flex: 1; width: 100%; }
+header { margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+.brand { display: flex; align-items: center; gap: 0.55rem; color: #d7d4df; font-size: 0.95rem; font-weight: 700; }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--accent); color: #190d12; font-size: 0.9rem; }
+.back-link { color: var(--text-dim); text-decoration: none; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 0.4rem; transition: color 0.15s ease; }
+.back-link:hover { color: var(--accent); }
+
+.player-card {
+  background: rgba(18,18,27,0.92);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: clamp(1rem, 3vw, 2rem);
+  width: 100%;
+  box-shadow: 0 22px 70px rgba(0,0,0,0.25);
+}
+.video-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  background: #000;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.video-wrap iframe,
+.video-wrap video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  display: block;
+}
+.overlay {
+  position: absolute; inset: 0;
+  cursor: no-drop;
+  z-index: 10;
+}
+.title-wrap { margin-top: 1.6rem; text-align: center; }
+.title-wrap h2 { font-size: clamp(1.3rem, 3vw, 1.8rem); margin-bottom: 0.8rem; letter-spacing: -0.03em; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; }
+.tags span {
+  background: var(--surface-2);
+  color: var(--text-dim);
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.empty, .loading { text-align: center; color: var(--text-dim); padding: 4rem 1rem; }
+.hidden { display: none !important; }
+
+@media (max-width: 600px) {
+  .container { padding: 1rem; }
+  header { align-items: flex-start; gap: 1rem; }
+  .back-link { white-space: nowrap; padding-top: 0.45rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand"><span class="brand-mark">▶</span> Link Index</div>
+    <a class="back-link" href="index.html?user=true">← Back to Index</a>
+  </header>
+
+  <div class="player-card">
+    <div id="status" class="empty hidden">Entry not found.</div>
+    <div id="loading" class="loading">Loading…</div>
+
+    <div id="content" class="hidden">
+      <div class="video-wrap" id="videoWrap"></div>
+      <div class="title-wrap">
+        <h2 id="pTitle">Title</h2>
+        <div class="tags" id="pTags"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  const params = new URLSearchParams(window.location.search);
+  const USER_ENABLED = params.get('user') === 'true';
+  const INDEX = params.get('index') || '';
+  const API_URL = params.get('api') || 'https://script.google.com/macros/s/AKfycbwdVfM88Dga4mjkjJi3z9cUMHPORFnwLCt3G8olM4T44PQxHw4DYOynVC1LAj5aIEdB/exec';
+
+  const els = {
+    status: document.getElementById('status'),
+    loading: document.getElementById('loading'),
+    content: document.getElementById('content'),
+    videoWrap: document.getElementById('videoWrap'),
+    pTitle: document.getElementById('pTitle'),
+    pTags: document.getElementById('pTags'),
+  };
+
+  if (!USER_ENABLED) {
+    document.querySelector('.container').innerHTML = '<div class="empty">🔒 Access denied. This page requires the user parameter.</div>';
+    return;
+  }
+
+  async function api(action, extraParams = {}, payload = null) {
+    const qs = new URLSearchParams({ action, ...extraParams });
+    const url = API_URL + '?' + qs.toString();
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    return data;
+  }
+
+  async function load() {
+    try {
+      const data = await api('get', { id: INDEX });
+      const item = data;
+      render(item);
+    } catch (err) {
+      els.loading.classList.add('hidden');
+      els.status.classList.remove('hidden');
+      els.status.textContent = 'Error: ' + err.message;
+    }
+  }
+
+  function render(item) {
+    els.loading.classList.add('hidden');
+    if (!item) {
+      els.status.classList.remove('hidden');
+      return;
+    }
+
+    els.pTitle.textContent = item.Title || ('#' + item.Index);
+
+    const tags = String(item.Tags || '').split(',').map(t => t.trim()).filter(Boolean);
+    els.pTags.innerHTML = tags.map(t => '<span>' + esc(t) + '</span>').join('');
+
+    const isMp4 = String(item.isMp4orIframe).toUpperCase() === 'TRUE';
+
+    if (isMp4 && item.MP4) {
+      // MP4 video player with protection against right-click / save-as
+      const container = document.createElement('div');
+      container.className = 'player-inner';
+      container.style.position = 'relative';
+      container.style.width = '100%';
+      container.style.maxWidth = '960px';
+      container.style.margin = '0 auto';
+      container.style.background = '#000';
+      container.style.borderRadius = '12px';
+      container.style.overflow = 'hidden';
+
+      const video = document.createElement('video');
+      video.src = item.MP4;
+      video.controls = true;
+      video.width = '100%';
+      video.style.display = 'block';
+      video.style.height = 'auto';
+      video.style.aspectRatio = '16 / 9';
+
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay';
+      overlay.style.position = 'absolute';
+      overlay.style.inset = '0';
+      overlay.style.zIndex = '10';
+      overlay.style.cursor = 'no-drop';
+
+      container.appendChild(video);
+      els.videoWrap.appendChild(container);
+
+      // Disable right-click context menu on video player
+      const blockRightClick = (e) => e.preventDefault();
+      els.videoWrap.addEventListener('contextmenu', blockRightClick);
+
+      // Block drag-and-drop / save-as style interactions
+      ['dragstart','selectstart','copy','paste'].forEach(ev => {
+        els.videoWrap.addEventListener(ev, blockRightClick);
+      });
+
+      // Prevent opening context menu via keyboard
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ContextMenu' || (e.ctrlKey && e.key === 'u') || (e.ctrlKey && e.key === 's')) {
+          e.preventDefault();
+        }
+      });
+
+    } else if (item.FullIframeCode) {
+      // Render full iframe code
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = item.FullIframeCode;
+      // Force iframe to fill width/height 100%
+      const iframe = wrapper.querySelector('iframe');
+      if (iframe) {
+        iframe.style.width = '100%';
+        iframe.style.height = '100vh';
+        iframe.style.border = '0';
+      }
+      els.videoWrap.appendChild(wrapper.firstElementChild);
+    } else if (item.IframeLink) {
+      // Auto-wrap src URL into an iframe
+      const iframe = document.createElement('iframe');
+      iframe.src = item.IframeLink;
+      iframe.style.width = '100%';
+      iframe.style.height = '100vh';
+      iframe.style.border = '0';
+      iframe.setAttribute('allowfullscreen', 'true');
+      els.videoWrap.appendChild(iframe);
+    }
+
+    els.content.classList.remove('hidden');
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

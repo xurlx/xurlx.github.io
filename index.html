@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Link Index</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0b12;
+  --surface: #12121b;
+  --surface-2: #191923;
+  --border: #292936;
+  --text: #f0eff5;
+  --text-dim: #898897;
+  --accent: #f26b7a;
+  --accent-hover: #ff8792;
+  --danger: #ff6c77;
+  --success: #66d6a5;
+  --radius: 18px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at 12% 0%, rgba(128, 31, 51, 0.18), transparent 42%),
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: auto, 52px 52px, 52px 52px;
+}
+.container { max-width: 1120px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+header {
+  display: flex; flex-direction: column; gap: 1rem;
+  margin: 0 auto 4rem; max-width: 760px; text-align: center; align-items: center;
+}
+h1 { font-size: clamp(2.8rem, 8vw, 5.3rem); line-height: 0.98; font-weight: 800; letter-spacing: -0.065em; }
+h1 span { color: var(--accent); }
+.brand { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 1.3rem; color: #d7d4df; font-size: 0.95rem; font-weight: 700; letter-spacing: 0.01em; }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--accent); color: #190d12; font-size: 0.9rem; }
+.subtitle { color: var(--text-dim); font-size: 1rem; line-height: 1.6; max-width: 500px; }
+.search-wrap { position: relative; max-width: 620px; width: 100%; margin-top: 0.55rem; display: flex; gap: 0.55rem; padding: 0.45rem; background: rgba(18,18,27,0.92); border: 1px solid var(--border); border-radius: 17px; box-shadow: 0 18px 60px rgba(0,0,0,0.22); }
+.search-wrap input {
+  width: 100%;
+  padding: 0.85rem 0.9rem;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 1rem;
+  outline: none;
+}
+.search-wrap input::placeholder { color: #747382; }
+.search-wrap .icon { display: grid; place-items: center; flex: 0 0 auto; min-width: 100px; padding: 0 1rem; border: 0; border-radius: 12px; background: var(--accent); color: #1b0c11; font: inherit; font-size: 0.92rem; font-weight: 750; cursor: pointer; }
+.search-wrap .icon:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+.search-hint { color: #777583; font-size: 0.82rem; }
+
+.section-heading { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; color: #a4a2af; font-size: 0.78rem; font-weight: 750; letter-spacing: 0.16em; text-transform: uppercase; }
+.section-heading::after { content: ''; height: 1px; flex: 1; background: var(--border); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.8rem;
+}
+.index-btn {
+  padding: 1.2rem 1.35rem;
+  min-height: 138px;
+  background: rgba(18,18,27,0.92);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.85rem;
+  overflow: hidden;
+}
+.index-btn:hover { background: #171721; border-color: rgba(242,107,122,0.55); transform: translateY(-2px); }
+.index-number { color: var(--accent); font-size: 0.78rem; font-weight: 750; letter-spacing: 0.06em; }
+.index-number::before { content: ''; display: inline-block; vertical-align: middle; width: 20px; height: 2px; margin-right: 0.55rem; background: var(--accent); }
+.index-title { font-size: 1.05rem; line-height: 1.45; font-weight: 650; overflow-wrap: anywhere; }
+.index-btn.draft { border-style: dashed; color: var(--text-dim); }
+.empty, .loading { text-align: center; color: var(--text-dim); padding: 3rem 1rem; grid-column: 1 / -1; }
+.load-more { min-height: 1px; padding: 1rem; color: var(--text-dim); text-align: center; font-size: 0.85rem; }
+
+.modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.78);
+  backdrop-filter: blur(8px);
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 100;
+  padding: 1rem;
+}
+.modal-backdrop.active { display: flex; }
+.modal {
+  background: #14141e;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  max-width: 480px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: modalIn 0.2s ease;
+}
+@keyframes modalIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+.modal img.thumbnail {
+  display: block;
+  width: 100%; height: 250px; object-fit: cover;
+  border-radius: 16px 16px 0 0;
+  background: var(--surface-2);
+}
+.modal-body { padding: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.modal-body h2 { font-size: 1.25rem; }
+.modal-body .tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.modal-body .tags span {
+  background: var(--surface-2);
+  color: var(--text-dim);
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border: none; border-radius: var(--radius);
+  font-size: 0.95rem; font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+}
+.btn-primary { background: var(--accent); color: #1b0c11; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--text-dim); color: var(--text-dim); }
+
+.admin-panel { margin: 0 0 3rem; padding: 1.5rem; background: rgba(18,18,27,0.82); border: 1px solid var(--border); border-radius: var(--radius); }
+.admin-header { display: flex; flex-wrap: wrap; gap: 0.7rem; justify-content: flex-end; align-items: center; margin-bottom: 1rem; }
+.admin-header h2 { font-size: 1.2rem; }
+.admin-header h2 { margin-right: auto; }
+.admin-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; }
+.admin-item {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: rgba(18,18,27,0.92);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.admin-item .info { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.admin-item .info strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-item .info small { color: var(--text-dim); }
+.admin-item .actions { display: flex; gap: 0.4rem; }
+.icon-btn {
+  background: transparent; border: 1px solid var(--border);
+  width: 34px; height: 34px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--text-dim); font-size: 0.9rem;
+  transition: all 0.15s;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.icon-btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+.form-modal {
+  background: #14141e;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.5rem;
+  animation: modalIn 0.2s ease;
+}
+.form-modal h3 { margin-bottom: 1rem; }
+.form-group { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.9rem; }
+.form-group label { font-size: 0.82rem; color: var(--text-dim); font-weight: 600; }
+.form-group input, .form-group textarea, .form-group select {
+  padding: 0.7rem 0.9rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.92rem;
+  outline: none;
+  font-family: inherit;
+  width: 100%;
+}
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus { border-color: var(--accent); }
+.form-actions { display: flex; gap: 0.6rem; margin-top: 1.2rem; justify-content: flex-end; }
+.form-actions .btn { padding: 0.65rem 1.1rem; }
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.badge.draft { background: rgba(250,204,21,0.15); color: #facc15; }
+.badge.published { background: rgba(74,222,128,0.15); color: var(--success); }
+.toast {
+  position: fixed; bottom: 1.5rem; right: 1.5rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.8rem 1.2rem;
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  z-index: 200;
+  display: none;
+}
+.toast.show { display: block; animation: modalIn 0.2s ease; }
+.toast.error { border-color: var(--danger); }
+
+@media (max-width: 600px) {
+  .container { padding: 1.25rem 1rem; }
+  header { margin-bottom: 3rem; }
+  .grid { grid-template-columns: 1fr; }
+  .index-btn { min-height: 116px; }
+  .form-modal { padding: 1.25rem; }
+  .admin-item { align-items: flex-start; }
+  .admin-item .actions { flex-shrink: 0; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand"><span class="brand-mark">▶</span> Link Index</div>
+    <h1>Find your <span>link.</span></h1>
+    <p class="subtitle">Enter an index or search a title to find your link instantly.</p>
+    <div class="search-wrap">
+      <input type="text" id="searchBox" placeholder="Search by index or title..." autocomplete="off">
+      <button class="icon" id="btnSearch" type="button">Search</button>
+    </div>
+    <p class="search-hint">Browse the latest entries below · tap an item to open</p>
+  </header>
+
+  <div class="admin-panel" id="adminPanel" style="display:none">
+    <div class="admin-header">
+      <h2>Admin Panel</h2>
+      <button class="btn btn-primary" id="btnAddNew">+ Add New</button>
+      <button class="btn btn-ghost" id="btnRefresh">Refresh</button>
+    </div>
+    <div class="admin-list" id="adminList"></div>
+  </div>
+
+  <div class="section-heading">Recent links</div>
+  <div class="grid" id="indexGrid"></div>
+  <div id="loadMore" class="load-more" aria-live="polite"></div>
+  <div id="status" class="empty" style="display:none"></div>
+
+  <div class="modal-backdrop" id="detailsModal">
+    <div class="modal">
+      <img class="thumbnail" id="modalThumb" src="" alt="">
+      <div class="modal-body">
+        <h2 id="modalTitle">Title</h2>
+        <div class="tags" id="modalTags"></div>
+        <div style="display:flex; gap:0.6rem; margin-top:0.5rem">
+          <a class="btn btn-primary" id="btnVisit" href="#" target="_blank" rel="noopener">Visit</a>
+          <button class="btn btn-ghost" id="btnCloseDetails">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="formModal">
+    <div class="form-modal">
+      <h3 id="formTitle">Add New Entry</h3>
+      <form id="entryForm">
+        <div class="form-group">
+          <label for="fTitle">Title</label>
+          <input type="text" id="fTitle" required>
+        </div>
+        <div class="form-group">
+          <label for="fDisplayTitle">Index display title (optional)</label>
+          <input type="text" id="fDisplayTitle" placeholder="Shown beside the index number">
+        </div>
+        <div class="form-group">
+          <label for="fThumbnail">Thumbnail URL</label>
+          <input type="url" id="fThumbnail">
+        </div>
+        <div class="form-group">
+          <label for="fUrl">Redirecting URL</label>
+          <input type="url" id="fUrl">
+        </div>
+        <div class="form-group">
+          <label for="fIframeLink">Iframe Link (src URL)</label>
+          <input type="url" id="fIframeLink">
+        </div>
+        <div class="form-group">
+          <label for="fFullIframeCode">Full Iframe Code</label>
+          <textarea id="fFullIframeCode" rows="3" placeholder="<iframe src='...' width='100%' height='100%'></iframe>"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="fMp4">MP4 File URL</label>
+          <input type="url" id="fMp4">
+        </div>
+        <div class="form-group">
+          <label for="fIsMp4">Is MP4 or Iframe?</label>
+          <select id="fIsMp4">
+            <option value="TRUE">TRUE (video)</option>
+            <option value="FALSE">FALSE (redirect)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="fTags">Tags (comma separated)</label>
+          <input type="text" id="fTags" placeholder="tag1, tag2, tag3">
+        </div>
+        <div class="form-group">
+          <label for="fStatus">Status</label>
+          <select id="fStatus">
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+          </select>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" id="btnCancelForm">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitForm">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="script.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  const params = new URLSearchParams(window.location.search);
+  const USER_ENABLED = params.get('user') === 'true';
+  const IS_ADMIN = params.get('mode') === 'admin' && USER_ENABLED;
+  const ADMIN_PASSWORD = params.get('password') || '';
+  const API_URL = params.get('api') || 'https://script.google.com/macros/s/AKfycbwdVfM88Dga4mjkjJi3z9cUMHPORFnwLCt3G8olM4T44PQxHw4DYOynVC1LAj5aIEdB/exec';
+  const PLAYER_BASE_URL = new URL('.', window.location.href).href;
+  const PAGE_SIZE = 15;
+
+  const els = {
+    grid: document.getElementById('indexGrid'),
+    loadMore: document.getElementById('loadMore'),
+    search: document.getElementById('searchBox'),
+    btnSearch: document.getElementById('btnSearch'),
+    adminPanel: document.getElementById('adminPanel'),
+    adminList: document.getElementById('adminList'),
+    btnAddNew: document.getElementById('btnAddNew'),
+    btnRefresh: document.getElementById('btnRefresh'),
+    detailsModal: document.getElementById('detailsModal'),
+    modalThumb: document.getElementById('modalThumb'),
+    modalTitle: document.getElementById('modalTitle'),
+    modalTags: document.getElementById('modalTags'),
+    btnVisit: document.getElementById('btnVisit'),
+    btnCloseDetails: document.getElementById('btnCloseDetails'),
+    formModal: document.getElementById('formModal'),
+    formTitle: document.getElementById('formTitle'),
+    entryForm: document.getElementById('entryForm'),
+    fTitle: document.getElementById('fTitle'),
+    fDisplayTitle: document.getElementById('fDisplayTitle'),
+    fThumbnail: document.getElementById('fThumbnail'),
+    fUrl: document.getElementById('fUrl'),
+    fIframeLink: document.getElementById('fIframeLink'),
+    fFullIframeCode: document.getElementById('fFullIframeCode'),
+    fMp4: document.getElementById('fMp4'),
+    fIsMp4: document.getElementById('fIsMp4'),
+    fTags: document.getElementById('fTags'),
+    fStatus: document.getElementById('fStatus'),
+    btnCancelForm: document.getElementById('btnCancelForm'),
+    toast: document.getElementById('toast'),
+  };
+
+  let items = [];
+  let editingIndex = null;
+  let offset = 0;
+  let hasMore = true;
+  let isLoading = false;
+  let loadRequestId = 0;
+  let activeLoadController = null;
+  let searchTimeout = null;
+
+  if (!USER_ENABLED) {
+    document.querySelector('.container').innerHTML = '<div class="empty" style="display:block">🔒 Access denied. This page requires the user parameter.</div>';
+    return;
+  }
+
+  async function api(action, extraParams = {}, payload = null, signal = null) {
+    const qs = new URLSearchParams({ action, ...extraParams });
+    if (IS_ADMIN && ADMIN_PASSWORD) qs.set('password', ADMIN_PASSWORD);
+    if (payload) qs.set('payload', JSON.stringify(payload));
+    if (payload || action === 'delete' || action === 'submitDraft') qs.set('_', Date.now().toString());
+    const url = API_URL + '?' + qs.toString();
+    const res = signal ? await fetch(url, { signal }) : await fetch(url);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    return data;
+  }
+
+  async function load(reset = false) {
+    if (reset) {
+      loadRequestId++;
+      if (activeLoadController) activeLoadController.abort();
+      items = [];
+      offset = 0;
+      hasMore = true;
+    } else if (isLoading || !hasMore) {
+      return;
+    }
+
+    const requestId = loadRequestId;
+    const controller = new AbortController();
+    activeLoadController = controller;
+    isLoading = true;
+    if (!items.length) els.grid.innerHTML = '<div class="loading">Loading…</div>';
+    els.loadMore.textContent = items.length ? 'Loading more…' : '';
+    try {
+      const data = await api('getAll', {
+        status: IS_ADMIN ? 'all' : 'published',
+        offset: String(offset),
+        limit: String(PAGE_SIZE),
+        query: els.search.value.trim(),
+      }, null, controller.signal);
+      if (requestId !== loadRequestId) return;
+      items = items.concat(data.items);
+      offset += data.items.length;
+      hasMore = Boolean(data.hasMore);
+      render();
+      if (IS_ADMIN) {
+        els.adminPanel.style.display = 'block';
+        renderAdminList();
+      }
+    } catch (err) {
+      if (requestId === loadRequestId && err.name !== 'AbortError') {
+        hasMore = false;
+        if (!items.length) els.grid.innerHTML = '<div class="empty" style="display:block">' + esc(err.message) + '</div>';
+        else els.loadMore.textContent = 'Could not load more links: ' + err.message;
+      }
+    } finally {
+      if (requestId === loadRequestId) {
+        isLoading = false;
+        activeLoadController = null;
+        if (hasMore && !items.length) els.loadMore.textContent = '';
+      }
+    }
+  }
+
+  function render() {
+    if (!items.length) {
+      els.grid.innerHTML = '<div class="empty">No entries found' + (els.search.value.trim() ? ' for "' + esc(els.search.value.trim()) + '"' : '') + '</div>';
+      return;
+    }
+    els.grid.innerHTML = items.map(it =>
+      '<button class="index-btn' + (it.Status === 'draft' ? ' draft' : '') + '" data-idx="' + esc(it.Index) + '">' +
+      '<span class="index-number">ID ' + esc(String(it.Index).slice(0, 6)) + '</span>' +
+      '<span class="index-title">' + esc(it.DisplayTitle || it.Title || 'Untitled entry') + '</span></button>'
+    ).join('');
+    els.loadMore.textContent = hasMore ? 'Scroll to load more' : '';
+  }
+
+  function renderAdminList() {
+    els.adminList.innerHTML = items.map(it => {
+      const isDraft = it.Status === 'draft';
+      return '<div class="admin-item">' +
+        '<div class="info"><strong>#' + esc(String(it.Index).slice(0, 6)) + ' ' + esc(it.DisplayTitle || it.Title || '') + '</strong>' +
+        (it.DisplayTitle && it.Title ? '<small>' + esc(it.Title) + '</small>' : '') +
+        '<small>' + (isDraft ? 'Draft' : 'Published') + '</small></div>' +
+        '<div class="actions">' +
+        '<button class="icon-btn" data-act="edit" data-idx="' + it.Index + '" title="Edit">✏️</button>' +
+        '<button class="icon-btn" data-act="toggle" data-idx="' + it.Index + '" title="' + (isDraft ? 'Publish' : 'Unpublish') + '">' + (isDraft ? '🚀' : '👁') + ' </button>' +
+        '<button class="icon-btn danger" data-act="delete" data-idx="' + it.Index + '" title="Delete">🗑</button>' +
+        '</div></div>';
+    }).join('') || '<div class="empty">No entries yet. Click Add New.</div>';
+  }
+
+  function openDetails(item) {
+    els.modalTitle.textContent = item.Title || ('#' + item.Index);
+    const thumbnail = String(item.Thumbnail || '').trim();
+    els.modalThumb.style.display = thumbnail ? 'block' : 'none';
+    els.modalThumb.alt = 'Thumbnail for ' + (item.Title || ('#' + item.Index));
+    if (thumbnail) els.modalThumb.src = thumbnail;
+    else els.modalThumb.removeAttribute('src');
+    const tags = String(item.Tags || '').split(',').map(t => t.trim()).filter(Boolean);
+    els.modalTags.innerHTML = tags.map(t => '<span>' + esc(t) + '</span>').join('');
+    const redirectUrl = String(item.URL || '').trim();
+    const usesPlayer = String(item.isMp4orIframe).toUpperCase() === 'TRUE' || !redirectUrl;
+    let target = redirectUrl;
+    if (usesPlayer) {
+      const playerUrl = new URL('player.html', PLAYER_BASE_URL);
+      playerUrl.searchParams.set('user', 'true');
+      playerUrl.searchParams.set('index', String(item.Index) + String(item.UniqueIndex || ''));
+      if (params.has('api')) playerUrl.searchParams.set('api', API_URL);
+      target = playerUrl.toString();
+    }
+    els.btnVisit.href = target;
+    els.detailsModal.classList.add('active');
+  }
+
+  function openForm(item = null) {
+    editingIndex = item ? item.Index : null;
+    els.formTitle.textContent = item ? 'Edit #' + item.Index : 'Add New Entry';
+    els.fTitle.value = item ? (item.Title || '') : '';
+    els.fDisplayTitle.value = item ? (item.DisplayTitle || '') : '';
+    els.fThumbnail.value = item ? (item.Thumbnail || '') : '';
+    els.fUrl.value = item ? (item.URL || '') : '';
+    els.fIframeLink.value = item ? (item.IframeLink || '') : '';
+    els.fFullIframeCode.value = item ? (item.FullIframeCode || '') : '';
+    els.fMp4.value = item ? (item.MP4 || '') : '';
+    els.fIsMp4.value = item ? (String(item.isMp4orIframe).toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE') : 'FALSE';
+    els.fTags.value = item ? (item.Tags || '') : '';
+    els.fStatus.value = item ? (item.Status || 'published') : 'published';
+    els.formModal.classList.add('active');
+  }
+
+  function collectPayload() {
+    return {
+      Title: els.fTitle.value.trim(),
+      DisplayTitle: els.fDisplayTitle.value.trim(),
+      Thumbnail: els.fThumbnail.value.trim(),
+      URL: els.fUrl.value.trim(),
+      IframeLink: els.fIframeLink.value.trim(),
+      FullIframeCode: els.fFullIframeCode.value.trim(),
+      MP4: els.fMp4.value.trim(),
+      isMp4orIframe: els.fIsMp4.value,
+      Tags: els.fTags.value.trim(),
+      Status: els.fStatus.value,
+    };
+  }
+
+  async function saveEntry(e) {
+    e.preventDefault();
+    const payload = collectPayload();
+    try {
+      if (editingIndex !== null) {
+        payload.Index = editingIndex;
+        await api('update', {}, payload);
+        showToast('Entry updated');
+      } else {
+        await api('saveDraft', {}, payload);
+        showToast('Entry saved');
+      }
+      els.formModal.classList.remove('active');
+      await load(true);
+    } catch (err) {
+      showToast('Error: ' + err.message, true);
+    }
+  }
+
+  async function adminAction(action, idx) {
+    if (action === 'delete' && !confirm('Delete entry #' + idx + '?')) return;
+    try {
+      if (action === 'edit') {
+        const item = items.find(i => i.Index == idx);
+        openForm(item);
+      } else if (action === 'toggle') {
+        const item = items.find(i => i.Index == idx);
+        if (item.Status === 'draft') await api('submitDraft', { id: idx });
+        else await api('update', {}, { ...item, Status: 'draft' });
+        showToast('Status updated');
+        await load(true);
+      } else if (action === 'delete') {
+        await api('delete', { id: idx });
+        showToast('Entry deleted');
+        await load(true);
+      }
+    } catch (err) {
+      showToast('Error: ' + err.message, true);
+    }
+  }
+
+  function showToast(msg, isError = false) {
+    els.toast.textContent = msg;
+    els.toast.classList.toggle('error', isError);
+    els.toast.classList.add('show');
+    setTimeout(() => els.toast.classList.remove('show'), 2500);
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  els.search.addEventListener('input', () => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => load(true), 250);
+  });
+  els.btnSearch.addEventListener('click', () => els.search.focus());
+  els.grid.addEventListener('click', e => {
+    const btn = e.target.closest('.index-btn');
+    if (btn) {
+      const item = items.find(i => i.Index == btn.dataset.idx);
+      if (item) openDetails(item);
+    }
+  });
+  els.btnVisit.addEventListener('click', () => els.detailsModal.classList.remove('active'));
+  els.modalThumb.addEventListener('error', () => {
+    els.modalThumb.alt = 'Thumbnail could not be loaded';
+    showToast('Thumbnail could not be loaded. Use a direct, publicly accessible image URL.', true);
+  });
+  els.btnCloseDetails.addEventListener('click', () => els.detailsModal.classList.remove('active'));
+  els.detailsModal.addEventListener('click', e => { if (e.target === els.detailsModal) els.detailsModal.classList.remove('active'); });
+  els.btnAddNew.addEventListener('click', () => openForm());
+  els.btnCancelForm.addEventListener('click', () => els.formModal.classList.remove('active'));
+  els.entryForm.addEventListener('submit', saveEntry);
+  els.adminList.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (btn) adminAction(btn.dataset.act, btn.dataset.idx);
+  });
+  els.btnRefresh.addEventListener('click', () => load(true));
+
+  const loadMoreObserver = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) load();
+  }, { rootMargin: '0px' });
+  loadMoreObserver.observe(els.loadMore);
+
+  load(true);
+})();
+</script>
+</body>
+</html>
